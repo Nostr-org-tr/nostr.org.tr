@@ -266,5 +266,42 @@ export const nostrTools: ToolItem[] = [
         answer: 'Hayır. Nostr merkeziyetsiz bir protokoldür; müşteri hizmetleri veya şifre sıfırlama mekanizması yoktur. nsec anahtarınızı güvenli bir yere yedeklemeniz hayati önem taşır.'
       }
     ]
+  },
+  {
+    id: 'not-ve-etkinlik-csv-aktarici',
+    slug: 'not-ve-etkinlik-csv-aktarici',
+    href: '/araclar/not-ve-etkinlik-csv-aktarici',
+    title: 'Nostr Not & Etkinlik (Event) CSV Dışa Aktarıcı',
+    shortTitle: 'Not & Event CSV Aktarıcı',
+    category: 'relays',
+    categoryLabel: 'Röle & Ağ',
+    icon: 'FileSpreadsheet',
+    badge: 'Yeni',
+    summary: 'npub adresinizi girin, NIP-65 röle listenizi otomatik yükleyin, istediğiniz etkinlik türlerini (kind) seçip tüm notlarınızı CSV olarak indirin.',
+    description: 'Herhangi bir Nostr açık anahtarının (npub, nprofile veya hex) NIP-65 (kind:10002) röle listesini otomatik keşfedin. Seçtiğiniz etkinlik türlerine (Kind 1 kısa notlar, Kind 30023 makaleler, Kind 6 paylaşımlar, Kind 7 reaksiyonlar veya özel kind numaraları) göre tüm röleleri tarayarak tekilleştirilmiş veriyi Excel/Sheets uyumlu CSV formatında dışa aktarın.',
+    nips: ['NIP-01', 'NIP-19', 'NIP-65'],
+    features: [
+      'npub, nprofile, 32-byte Hex veya NIP-07 tarayıcı eklentisi ile hızlı kimlik girişi',
+      'NIP-65 (kind:10002) ve kind:3 üzerinden kullanıcının röle listesini (Read/Write) otomatik yükleme',
+      'Özel wss:// röle adresi ekleme ve hangi rölelerin taranacağını seçme',
+      'Popüler Event Kind ön ayarları (Kind 1, 30023, 6, 7, 1111, 9735 vb.) ve özel Kind ID girişi',
+      'Çoklu röle üzerinden eşzamanlı WebSocket sorgulama ve until parametresi ile geriye dönük otomatik sayfalama (pagination)',
+      'Event ID bazlı otomatik tekilleştirme (deduplication) ve hangi rölelerde bulunduğunu kaydetme',
+      'Excel, LibreOffice ve Google Sheets Türkçe karakter uyumlu (UTF-8 BOM, RFC 4180) CSV ve JSONL dışa aktarma'
+    ],
+    faqs: [
+      {
+        question: 'Röle listem (NIP-65) nasıl otomatik bulunuyor?',
+        answer: 'Araca npub adresinizi girdiğinizde dizinleyici (indexer) ve topluluk rölelerine bağlanarak hesabınızın yayınladığı en güncel kind:10002 (NIP-65 Relay List Metadata) ve yedek olarak kind:3 (Takip Listesi) etkinliğini sorgular. Bulunan yazma (outbox) ve okuma röleleriniz otomatik olarak listeye eklenir.'
+      },
+      {
+        question: 'Rölelerdeki 500 etkinlik sınırını (limit) nasıl aşıyor?',
+        answer: 'Çoğu Nostr rölesi tek bir REQ sorgusunda en fazla 500 etkinlik döndürür. Bu araç her röleden EOSE (End of Stored Events) yanıtı aldığında, gelen en eski etkinliğin zaman damgasını (until) referans alarak geriye doğru otomatik sayfalama yapar ve röledeki tüm geçmiş notlarınızı toplar.'
+      },
+      {
+        question: 'İndirilen CSV dosyası Excel\'de Türkçe karakterleri düzgün gösterir mi?',
+        answer: 'Evet. Üretilen CSV dosyası RFC 4180 standardına göre tırnak içine alınarak kaçış (escape) uygulanmış şekilde ve başında UTF-8 BOM (Byte Order Mark) imzasıyla oluşturulur. Bu sayede Microsoft Excel, Apple Numbers, LibreOffice Calc ve Google Sheets üzerinde Türkçe karakterler bozulmadan açılır.'
+      }
+    ]
   }
 ];

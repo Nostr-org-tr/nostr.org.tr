@@ -1,0 +1,43 @@
+---
+import ToolLayout from '../../components/tools/ToolLayout.astro';
+import NoteCsvExporterTool from '../../components/tools/NoteCsvExporterTool.astro';
+import { nostrTools } from '../../data/tools';
+import { FileSpreadsheet, Radio, Layers } from 'lucide-astro';
+
+const tool = nostrTools.find((t) => t.id === 'not-ve-etkinlik-csv-aktarici')!;
+---
+
+<ToolLayout tool={tool}>
+  <NoteCsvExporterTool />
+
+  <Fragment slot="guide">
+    <div class="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-6">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <FileSpreadsheet class="w-4 h-4 text-purple-600 dark:text-purple-400" />
+        <span>NIP-65 Outbox Modeli ve CSV Dışa Aktarma Mimarisi</span>
+      </h3>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+        <div class="p-4 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 space-y-2">
+          <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <Radio class="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <span>NIP-65 (kind:10002) Röle Keşfi</span>
+          </span>
+          <p class="leading-relaxed text-slate-500 dark:text-slate-400">
+            Nostr'da her kullanıcı kendi notlarını yayınladığı yazma (Write / Outbox) ve etiketlendiği bildirimleri aldığı okuma (Read / Inbox) rölelerini <code class="text-purple-600 dark:text-purple-400 font-mono">kind:10002</code> etkinliğiyle ilan eder. Bu araç önce dizinleyici rölelerden röle listenizi bulur, ardından doğrudan kendi rölelerinize bağlanır.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 space-y-2">
+          <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <Layers class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Geriye Dönük Sayfalama (until) & CSV Şeması</span>
+          </span>
+          <p class="leading-relaxed text-slate-500 dark:text-slate-400">
+            Rölelerin tek seferlik sorgu limitlerine takılmamak için her <code class="text-purple-600 dark:text-purple-400 font-mono">EOSE</code> yanıtından sonra en eski etkinliğin <code class="text-purple-600 dark:text-purple-400 font-mono">created_at - 1</code> zaman damgası kullanılarak geçmişe doğru otomatik sayfalama yapılır ve sonuçlar <code class="text-purple-600 dark:text-purple-400 font-mono">id</code> bazında tekilleştirilir.
+          </p>
+        </div>
+      </div>
+    </div>
+  </Fragment>
+</ToolLayout>

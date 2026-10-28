@@ -3,19 +3,20 @@ import Layout from '../../layouts/Layout.astro';
 import BreadcrumbSchema from '../../components/seo/BreadcrumbSchema.astro';
 import SoftwareApplicationSchema from '../../components/seo/SoftwareApplicationSchema.astro';
 import { nostrTools, toolCategories } from '../../data/tools';
-import { 
-  Sparkles, 
-  Search, 
-  ArrowRight, 
-  ShieldCheck, 
-  KeyRound, 
-  BadgeCheck, 
-  Radio, 
-  Plug, 
-  Code2, 
-  Zap, 
+import {
+  Sparkles,
+  Search,
+  ArrowRight,
+  ShieldCheck,
+  KeyRound,
+  BadgeCheck,
+  Radio,
+  Plug,
+  Code2,
+  Zap,
   CheckCircle2,
-  Terminal
+  Terminal,
+  FileSpreadsheet
 } from 'lucide-astro';
 
 const breadcrumbs = [
@@ -31,18 +32,19 @@ const iconMap: Record<string, any> = {
   Plug,
   Code2,
   Zap,
+  FileSpreadsheet,
   ArrowRightLeft: KeyRound,
 };
 ---
 
 <!-- Hallmark · genre: editorial · macrostructure: Workbench · design-system: design.md · designed-as-app -->
-<Layout 
+<Layout
   title="Nostr Araçları & Çözümleyicileri | nostr.org.tr"
   description="Nostr protokolü için NIP-19 format dönüştürücü, NIP-05 doğrulayıcı, NIP-07 eklenti testi, canlı röle ping ve Zap denetleyici gibi %100 yerel ve güvenli web araçları."
 >
   <Fragment slot="head">
     <BreadcrumbSchema items={breadcrumbs} />
-    <SoftwareApplicationSchema 
+    <SoftwareApplicationSchema
       name="Nostr Türkiye Araçlar Portalı"
       description="Nostr protokolü için NIP-19 format dönüştürücü, NIP-05 doğrulayıcı, NIP-07 eklenti testi, canlı röle ping ve Zap denetleyici."
       url="/araclar"
@@ -50,7 +52,7 @@ const iconMap: Record<string, any> = {
   </Fragment>
 
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-18 space-y-12">
-    
+
     <!-- Hero Section -->
     <div class="text-center max-w-3xl mx-auto space-y-4">
       <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-purple-50 dark:bg-purple-950/80 text-purple-900 dark:text-purple-200 border border-purple-200 dark:border-purple-800 shadow-2xs">
@@ -63,7 +65,7 @@ const iconMap: Record<string, any> = {
       <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
         Nostr Araçlar Portalı
       </h1>
-      
+
       <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl mx-auto">
         Nostr ekosisteminde ihtiyaç duyduğunuz anahtar dönüştürücüler, NIP-05 doğrulayıcılar, röle tanı testleri ve eklenti laboratuvarları tek bir güvenli adreste.
       </p>
@@ -77,14 +79,14 @@ const iconMap: Record<string, any> = {
 
     <!-- Search & Filter Controls -->
     <div class="space-y-4 max-w-4xl mx-auto">
-      
+
       <!-- Live Search Bar -->
       <div class="relative">
         <Search class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
         <input
           id="tools-search-input"
           type="text"
-          placeholder="Araç adı, NIP standardı veya özellik ara... (ör: npub, nip-05, zap, röle)"
+          placeholder="Araç adı, NIP standardı veya özellik ara... (ör: npub, nip-05, zap, röle, csv)"
           class="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-[#faf9f5] dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all shadow-2xs placeholder:text-slate-400"
         />
       </div>
@@ -116,7 +118,7 @@ const iconMap: Record<string, any> = {
       {nostrTools.map((tool) => {
         const Icon = iconMap[tool.icon] || Sparkles;
         return (
-          <div 
+          <div
             class="tool-card group p-6 sm:p-7 rounded-3xl bg-[#faf9f5] dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800 hover:border-purple-400 dark:hover:border-purple-600 transition-all flex flex-col justify-between shadow-2xs hover:shadow-xs space-y-5"
             data-tool-id={tool.id}
             data-category={tool.category}

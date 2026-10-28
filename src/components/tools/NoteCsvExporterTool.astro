@@ -1,0 +1,1729 @@
+---
+import {
+  FileSpreadsheet,
+  Search,
+  Radio,
+  Download,
+  CheckCircle2,
+  Plus,
+  Square,
+  Plug,
+  Database,
+  Layers,
+  FileJson
+} from 'lucide-astro';
+---
+
+<div class="csv-exporter-card rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+
+  <!-- Header Strip -->
+  <div class="p-6 sm:p-7 bg-slate-50/80 dark:bg-slate-950/70 border-b border-slate-200/80 dark:border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-mono">
+        <FileSpreadsheet class="w-3.5 h-3.5" />
+        <span>NIP-01 • NIP-19 • NIP-65 Veri Arşivleyici</span>
+      </div>
+      <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+        Nostr Not & Etkinlik (Event) CSV Dışa Aktarıcı
+      </h2>
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+        1. <code class="font-mono text-purple-600 dark:text-purple-400">npub</code> adresinizi girip röle listenizi yükleyin → 2. Etkinlik türlerini (kind) seçin → 3. Rölelerden tüm verileri toplayıp CSV olarak indirin.
+      </p>
+    </div>
+
+    <!-- Quick Action / NIP-07 / Sample -->
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <button
+        type="button"
+        id="csv-nip07-btn"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/80 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900 font-semibold transition-colors"
+        title="Tarayıcı eklentisinden (Alby, nos2x vb.) açık anahtarınızı alın"
+      >
+        <Plug class="w-3.5 h-3.5" />
+        <span>NIP-07 Eklentiden Al</span>
+      </button>
+      <button
+        type="button"
+        class="csv-sample-btn px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-purple-400 text-[11px] font-mono transition-colors"
+        data-npub="npub1gmeu0wenescpjpymwmwgnkaedc6vy3aamf5tdtvxxf5z0yll3gdqatwl3v"
+      >
+        Örnek npub
+      </button>
+    </div>
+  </div>
+
+  <div class="p-6 sm:p-8 space-y-8">
+
+    <!-- STEP 1: NPUB Input & Relay Discovery -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-purple-700 text-white text-xs font-bold font-mono flex items-center justify-center">1</span>
+          <label for="csv-npub-input" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+            Kullanıcı Kimliği (npub, nprofile veya 64-Haneli Hex Pubkey)
+          </label>
+        </div>
+        <span id="csv-key-badge" class="hidden text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+          Geçerli Anahtar
+        </span>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <input
+            id="csv-npub-input"
+            type="text"
+            placeholder="npub1... veya nprofile1... veya 64 karakterli hex açık anahtarınızı yazın"
+            spellcheck="false"
+            autocomplete="off"
+            class="w-full px-4 py-3.5 pr-20 rounded-2xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all placeholder:text-slate-400"
+          />
+          <button
+            type="button"
+            id="csv-clear-npub-btn"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 transition-colors"
+          >
+            Temizle
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="btn-load-relays"
+          class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-xs sm:text-sm font-semibold bg-purple-700 hover:bg-purple-800 text-white shadow-xs transition-all active:scale-98 flex-shrink-0 cursor-pointer disabled:opacity-50"
+        >
+          <Radio class="w-4 h-4" />
+          <span id="btn-load-relays-label">Röle Listemi Yükle</span>
+        </button>
+      </div>
+
+      <div id="csv-step1-status" class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+        Açık anahtarınızı (npub) girip <strong>"Röle Listemi Yükle"</strong> butonuna tıklayın. NIP-65 (kind:10002) röle listeniz ve profil bilgileriniz otomatik çekilecektir.
+      </div>
+
+      <!-- Discovered Profile Card -->
+      <div id="csv-profile-box" class="hidden p-4 sm:p-5 rounded-2xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <img
+            id="csv-profile-avatar"
+            src="/images/nostr-org-logo.jpeg"
+            alt="Profil"
+            referrerpolicy="no-referrer"
+            class="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex-shrink-0"
+          />
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 id="csv-profile-name" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                Nostr Kullanıcısı
+              </h3>
+              <span id="csv-profile-nip05" class="hidden text-xs font-mono px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 truncate"></span>
+            </div>
+            <p id="csv-profile-npub" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate"></p>
+            <p id="csv-profile-hex" class="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <span id="csv-relay-source-badge" class="px-3 py-1 rounded-xl text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+            NIP-65 Hazır
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Relay Selection & Kind Selection -->
+    <section id="csv-step2-section" class="space-y-8 pt-6 border-t border-slate-200/80 dark:border-slate-800/80">
+
+      <!-- 2A: Relay List Selection -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-purple-700 text-white text-xs font-bold font-mono flex items-center justify-center">2</span>
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                Taranacak Röle Listesi (NIP-65 & İndeksleyiciler)
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Notlarınızın aranacağı röleleri seçin veya özel röle adresi ekleyin. Yazma (Outbox) röleleriniz notlarınızın birincil kaynağıdır.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              id="relays-select-all"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition-colors"
+            >
+              Tümünü Seç
+            </button>
+            <button
+              type="button"
+              id="relays-select-write"
+              class="px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/80 hover:bg-purple-100 dark:hover:bg-purple-900 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-medium transition-colors"
+            >
+              Sadece Yazma (Outbox)
+            </button>
+            <button
+              type="button"
+              id="relays-select-none"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-medium transition-colors"
+            >
+              Temizle
+            </button>
+          </div>
+        </div>
+
+        <!-- Relay Checkboxes Grid -->
+        <div id="csv-relays-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Add Custom Relay Input -->
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <input
+            id="csv-custom-relay-input"
+            type="text"
+            placeholder="Özel röle ekle (örn: wss://relay.nostr.band veya wss://nostr.wine)"
+            class="flex-1 px-3.5 py-2.5 rounded-xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+          />
+          <button
+            type="button"
+            id="btn-add-custom-relay"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors flex-shrink-0"
+          >
+            <Plus class="w-3.5 h-3.5" />
+            <span>Röle Ekle</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2B: Event Kinds Selection -->
+      <div class="space-y-4 pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-purple-700 text-white text-xs font-bold font-mono flex items-center justify-center">3</span>
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                Dışa Aktarılacak Etkinlik Türleri (Event Kinds)
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                CSV dosyasına dahil etmek istediğiniz Nostr etkinlik türlerini (kind) seçin veya özel kind numarası ekleyin.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              id="kinds-preset-notes"
+              class="px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/80 hover:bg-purple-100 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-medium transition-colors"
+            >
+              Sadece Notlar (Kind 1)
+            </button>
+            <button
+              type="button"
+              id="kinds-preset-writing"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-medium transition-colors"
+            >
+              Notlar & Makaleler (1, 30023)
+            </button>
+            <button
+              type="button"
+              id="kinds-select-all"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-medium transition-colors"
+            >
+              Tümünü Seç
+            </button>
+            <button
+              type="button"
+              id="kinds-select-none"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 dark:text-slate-400 font-medium transition-colors"
+            >
+              Temizle
+            </button>
+          </div>
+        </div>
+
+        <!-- Kinds Checkboxes Grid -->
+        <div id="csv-kinds-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Custom Kind Input + Advanced Pagination / Date Filters -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2">
+          <div class="lg:col-span-5 flex gap-2">
+            <input
+              id="csv-custom-kind-input"
+              type="text"
+              placeholder="Özel Kind ID ekle (örn: 30818, 1063, 4)"
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+            />
+            <button
+              type="button"
+              id="btn-add-custom-kind"
+              class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors flex-shrink-0"
+            >
+              <Plus class="w-3.5 h-3.5" />
+              <span>Kind Ekle</span>
+            </button>
+          </div>
+
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+              <span class="text-slate-400 font-mono text-[11px] flex-shrink-0">Başlangıç:</span>
+              <input
+                id="csv-since-date"
+                type="date"
+                class="bg-transparent text-slate-800 dark:text-slate-200 font-mono text-xs w-full focus:outline-none"
+              />
+            </div>
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+              <span class="text-slate-400 font-mono text-[11px] flex-shrink-0">Bitiş:</span>
+              <input
+                id="csv-until-date"
+                type="date"
+                class="bg-transparent text-slate-800 dark:text-slate-200 font-mono text-xs w-full focus:outline-none"
+              />
+            </div>
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+              <span class="text-slate-400 font-mono text-[11px] flex-shrink-0">Sayfa Limiti:</span>
+              <select
+                id="csv-max-pages"
+                class="bg-transparent text-slate-800 dark:text-slate-200 font-mono text-xs w-full focus:outline-none"
+              >
+                <option value="5">Maks 2.500 / röle</option>
+                <option value="15" selected>Maks 7.500 / röle</option>
+                <option value="40">Maks 20.000 / röle</option>
+                <option value="100">Tüm Geçmiş (Sınırsız)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3 TRIGGER: Collect & Export Bar -->
+      <div class="p-5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-purple-700 text-white text-xs font-bold font-mono flex items-center justify-center">4</span>
+            <h4 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+              Rölelerden Tüm Verileri Topla & Dışa Aktar
+            </h4>
+          </div>
+          <p id="csv-selection-summary" class="text-xs text-slate-600 dark:text-slate-300 font-mono pl-8">
+            Seçili röle ve kind ayarlarına göre sorgulamaya hazır.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            id="btn-stop-collect"
+            class="hidden inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition-all cursor-pointer"
+          >
+            <Square class="w-4 h-4 fill-current" />
+            <span>Durdur & Mevcut Veriyi Kullan</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-start-collect"
+            class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-xs sm:text-sm font-bold bg-purple-700 hover:bg-purple-800 text-white shadow-sm transition-all active:scale-98 cursor-pointer disabled:opacity-50"
+          >
+            <Database class="w-4 h-4" />
+            <span id="btn-start-collect-label">Verileri Rölelerden Topla</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: Live Collection Progress & CSV Download Dashboard -->
+    <section id="csv-progress-section" class="hidden space-y-6 pt-6 border-t border-slate-200/80 dark:border-slate-800/80">
+
+      <!-- Stats Overview Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="p-4 rounded-2xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+          <span class="text-[11px] font-mono text-slate-400 uppercase block">Tekil Etkinlik (Unique)</span>
+          <span id="stat-unique-count" class="text-2xl font-extrabold font-mono text-purple-700 dark:text-purple-400 block">0</span>
+        </div>
+        <div class="p-4 rounded-2xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+          <span class="text-[11px] font-mono text-slate-400 uppercase block">Toplam Ham Yanıt</span>
+          <span id="stat-raw-count" class="text-2xl font-extrabold font-mono text-slate-800 dark:text-slate-200 block">0</span>
+        </div>
+        <div class="p-4 rounded-2xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+          <span class="text-[11px] font-mono text-slate-400 uppercase block">Tamamlanan Röle</span>
+          <span id="stat-relay-progress" class="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 block">0 / 0</span>
+        </div>
+        <div class="p-4 rounded-2xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+          <span class="text-[11px] font-mono text-slate-400 uppercase block">Durum & Süre</span>
+          <span id="stat-status-text" class="text-sm font-bold font-mono text-slate-800 dark:text-slate-200 block pt-1">Hazırlanıyor...</span>
+        </div>
+      </div>
+
+      <!-- Per-Relay Live Status Pills -->
+      <div class="space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 font-mono block">
+          Röle Bağlantı ve Sayfalama Durumu
+        </span>
+        <div id="csv-relay-live-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs font-mono"></div>
+      </div>
+
+      <!-- Per-Kind Breakdown & Export Actions Card -->
+      <div id="csv-export-box" class="p-6 rounded-3xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/80 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300">
+              <CheckCircle2 class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span id="export-ready-title">Dışa Aktarma Hazır</span>
+            </div>
+            <p id="export-date-range" class="text-xs text-slate-600 dark:text-slate-300 font-mono">
+              Toplanan etkinlikler tarihe göre (yeniden eskiye) sıralandı ve tekilleştirildi.
+            </p>
+            <div id="csv-kind-breakdown" class="flex flex-wrap gap-1.5 pt-1"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+            <button
+              type="button"
+              id="btn-download-csv"
+              disabled
+              class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-xs sm:text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-98 cursor-pointer disabled:opacity-40"
+            >
+              <Download class="w-4 h-4" />
+              <span id="btn-download-csv-label">CSV Olarak İndir (.csv)</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-download-jsonl"
+              disabled
+              class="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-2xl text-xs font-mono font-semibold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-40"
+              title="Ham Nostr Event JSON Lines (.jsonl) formatında indir"
+            >
+              <FileJson class="w-4 h-4 text-purple-600 dark:text-purple-400" />
+              <span>.JSONL İndir</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-download-json"
+              disabled
+              class="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-2xl text-xs font-mono font-semibold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-40"
+              title="JSON dizisi (.json) formatında indir"
+            >
+              <FileJson class="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>.JSON İndir</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collected Notes Live Preview Table -->
+      <div class="space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <Layers class="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <h4 class="text-sm font-bold text-slate-900 dark:text-white">
+              Toplanan Etkinlikler Önizlemesi <span id="preview-count-label" class="text-xs font-mono font-normal text-slate-500">(İlk 100 kayıt)</span>
+            </h4>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="relative">
+              <Search class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                id="csv-preview-search"
+                type="text"
+                placeholder="Toplanan notlarda ara..."
+                class="pl-8 pr-3 py-1.5 rounded-xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-purple-500"
+              />
+            </div>
+            <select
+              id="csv-preview-kind-filter"
+              class="px-3 py-1.5 rounded-xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none"
+            >
+              <option value="all">Tüm Türler (Kind)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#faf9f5] dark:bg-slate-950">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/90 font-mono text-[11px] text-slate-500 dark:text-slate-400 uppercase">
+                <th class="py-3 px-3.5 whitespace-nowrap">Tarih (UTC)</th>
+                <th class="py-3 px-3 whitespace-nowrap">Kind</th>
+                <th class="py-3 px-3.5">İçerik (Content) & Başlık</th>
+                <th class="py-3 px-3 whitespace-nowrap">Etiketler</th>
+                <th class="py-3 px-3 whitespace-nowrap">Röle</th>
+                <th class="py-3 px-3.5 whitespace-nowrap">Event ID</th>
+              </tr>
+            </thead>
+            <tbody id="csv-preview-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 bg-white dark:bg-slate-900">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-slate-400 font-mono">
+                  Henüz etkinlik toplanmadı.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+</div>
+
+<script>
+  import { nip19 } from 'nostr-tools';
+
+  interface RelayOption {
+    url: string;
+    selected: boolean;
+    source: 'nip65-write' | 'nip65-rw' | 'nip65-read' | 'kind3' | 'indexer' | 'custom';
+    label: string;
+  }
+
+  interface KindOption {
+    kind: number;
+    name: string;
+    nip: string;
+    desc: string;
+    selected: boolean;
+  }
+
+  interface RawNostrEvent {
+    id: string;
+    pubkey: string;
+    created_at: number;
+    kind: number;
+    tags: string[][];
+    content: string;
+    sig: string;
+  }
+
+  interface CollectedRecord {
+    event: RawNostrEvent;
+    relays: Set<string>;
+  }
+
+  const DISCOVERY_RELAYS = [
+    'wss://relay.nostr.org.tr',
+    'wss://purplepag.es',
+    'wss://user.kindpag.es',
+    'wss://relay.primal.net',
+    'wss://relay.damus.io',
+    'wss://nos.lol',
+  ];
+
+  const DEFAULT_RELAYS: RelayOption[] = [
+    { url: 'wss://relay.nostr.org.tr', selected: true, source: 'indexer', label: 'Topluluk Rölesi' },
+    { url: 'wss://relay.damus.io', selected: true, source: 'indexer', label: 'Küresel Röle' },
+    { url: 'wss://nos.lol', selected: true, source: 'indexer', label: 'Küresel Röle' },
+    { url: 'wss://relay.primal.net', selected: true, source: 'indexer', label: 'İndeksleyici' },
+  ];
+
+  const INITIAL_KINDS: KindOption[] = [
+    { kind: 1, name: 'Kısa Metin Notu', nip: 'NIP-01', desc: 'Standart Nostr gönderileri ve yanıtları', selected: true },
+    { kind: 30023, name: 'Uzun Makale (Blog)', nip: 'NIP-23', desc: 'Markdown formatında uzun biçimli yazılar', selected: true },
+    { kind: 6, name: 'Yeniden Paylaşım (Repost)', nip: 'NIP-18', desc: 'Retweet / paylaşılan notlar', selected: false },
+    { kind: 7, name: 'Reaksiyon / Beğeni', nip: 'NIP-25', desc: 'Beğeni (+, ❤️) ve emoji tepkileri', selected: false },
+    { kind: 1111, name: 'Yorumlar (Comments)', nip: 'NIP-22', desc: 'Makale ve içerik yorumları', selected: false },
+    { kind: 30024, name: 'Taslak Makale', nip: 'NIP-23', desc: 'Yayınlanmamış makale taslakları', selected: false },
+    { kind: 20, name: 'Görsel Gönderisi', nip: 'NIP-68', desc: 'Fotoğraf ve görsel odaklı paylaşımlar', selected: false },
+    { kind: 9802, name: 'Öne Çıkan Alıntı (Highlight)', nip: 'NIP-84', desc: 'Makale ve web altı çizili alıntılar', selected: false },
+    { kind: 1063, name: 'Dosya Meta Verisi', nip: 'NIP-94', desc: 'Paylaşılan medya ve dosya başlıkları', selected: false },
+    { kind: 10003, name: 'Yer İmleri (Bookmarks)', nip: 'NIP-51', desc: 'Kaydedilen not ve makale listesi', selected: false },
+    { kind: 30000, name: 'Takip / Kişi Listeleri', nip: 'NIP-51', desc: 'Kategorize edilmiş özel takip paketleri', selected: false },
+    { kind: 0, name: 'Profil Meta Verisi', nip: 'NIP-01', desc: 'Ad, biyografi, NIP-05 ve Lightning adresi', selected: false },
+    { kind: 3, name: 'Takip Edilenler (Contacts)', nip: 'NIP-02', desc: 'Takip edilen açık anahtarlar listesi', selected: false },
+    { kind: 10002, name: 'Röle Listesi (Relay List)', nip: 'NIP-65', desc: 'Okuma ve yazma (outbox) röle tercihleri', selected: false },
+  ];
+
+  function normalizeRelayUrl(raw: string): string | null {
+    if (!raw || typeof raw !== 'string') return null;
+    let clean = raw.trim().toLowerCase();
+    if (!clean) return null;
+    if (!clean.startsWith('wss://') && !clean.startsWith('ws://')) {
+      clean = 'wss://' + clean.replace(/^https?:\/\//, '');
+    }
+    if (clean.startsWith('ws://')) return null;
+    try {
+      const parsed = new URL(clean);
+      if (parsed.hostname.endsWith('.onion') || parsed.hostname === 'localhost' || parsed.hostname.startsWith('127.')) {
+        return null;
+      }
+      const pathname = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
+      return `wss://${parsed.host}${pathname}`;
+    } catch {
+      return null;
+    }
+  }
+
+  function resolvePubkeyInput(raw: string): { hex: string; npub: string; relays: string[] } | null {
+    const clean = raw.trim().replace(/^nostr:/i, '');
+    if (!clean) return null;
+
+    if (/^[0-9a-fA-F]{64}$/.test(clean)) {
+      const hex = clean.toLowerCase();
+      return { hex, npub: nip19.npubEncode(hex), relays: [] };
+    }
+
+    try {
+      const decoded = nip19.decode(clean);
+      if (decoded.type === 'npub') {
+        const hex = decoded.data as string;
+        return { hex, npub: nip19.npubEncode(hex), relays: [] };
+      }
+      if (decoded.type === 'nprofile') {
+        const data = decoded.data as { pubkey: string; relays?: string[] };
+        const relays = (data.relays || []).map(normalizeRelayUrl).filter((r): r is string => Boolean(r));
+        return { hex: data.pubkey, npub: nip19.npubEncode(data.pubkey), relays };
+      }
+    } catch {
+      // Not valid bech32
+    }
+    return null;
+  }
+
+  function escapeCsvField(val: unknown): string {
+    if (val === null || val === undefined) return '""';
+    const str = String(val);
+    const escaped = str.replace(/"/g, '""');
+    return `"${escaped}"`;
+  }
+
+  function getTagValue(tags: string[][], key: string): string {
+    if (!Array.isArray(tags)) return '';
+    const found = tags.find((t) => Array.isArray(t) && t[0] === key && typeof t[1] === 'string');
+    return found ? found[1] : '';
+  }
+
+  function getMultiTagValues(tags: string[][], key: string): string[] {
+    if (!Array.isArray(tags)) return [];
+    return tags
+      .filter((t) => Array.isArray(t) && t[0] === key && typeof t[1] === 'string')
+      .map((t) => t[1]);
+  }
+
+  const initCsvExporter = () => {
+    const root = document.querySelector('.csv-exporter-card');
+    if (!root || root.getAttribute('data-init') === 'true') return;
+    root.setAttribute('data-init', 'true');
+
+    // State
+    let currentHex = '';
+    let currentNpub = '';
+    let relaysState: RelayOption[] = DEFAULT_RELAYS.map((r) => ({ ...r }));
+    let kindsState: KindOption[] = INITIAL_KINDS.map((k) => ({ ...k }));
+    let collectedMap = new Map<string, CollectedRecord>();
+    let activeSockets: WebSocket[] = [];
+    let isCollecting = false;
+    let stopRequested = false;
+
+    // DOM Elements
+    const npubInput = root.querySelector('#csv-npub-input') as HTMLInputElement | null;
+    const clearNpubBtn = root.querySelector('#csv-clear-npub-btn');
+    const nip07Btn = root.querySelector('#csv-nip07-btn');
+    const sampleBtns = root.querySelectorAll('.csv-sample-btn');
+    const keyBadge = root.querySelector('#csv-key-badge');
+    const loadRelaysBtn = root.querySelector('#btn-load-relays') as HTMLButtonElement | null;
+    const loadRelaysLabel = root.querySelector('#btn-load-relays-label');
+    const step1Status = root.querySelector('#csv-step1-status');
+
+    const profileBox = root.querySelector('#csv-profile-box');
+    const profileAvatar = root.querySelector('#csv-profile-avatar') as HTMLImageElement | null;
+    const profileName = root.querySelector('#csv-profile-name');
+    const profileNip05 = root.querySelector('#csv-profile-nip05');
+    const profileNpub = root.querySelector('#csv-profile-npub');
+    const profileHex = root.querySelector('#csv-profile-hex');
+    const relaySourceBadge = root.querySelector('#csv-relay-source-badge');
+
+    const relaysGrid = root.querySelector('#csv-relays-grid');
+    const relaysSelectAllBtn = root.querySelector('#relays-select-all');
+    const relaysSelectWriteBtn = root.querySelector('#relays-select-write');
+    const relaysSelectNoneBtn = root.querySelector('#relays-select-none');
+    const customRelayInput = root.querySelector('#csv-custom-relay-input') as HTMLInputElement | null;
+    const addCustomRelayBtn = root.querySelector('#btn-add-custom-relay');
+
+    const kindsGrid = root.querySelector('#csv-kinds-grid');
+    const kindsPresetNotesBtn = root.querySelector('#kinds-preset-notes');
+    const kindsPresetWritingBtn = root.querySelector('#kinds-preset-writing');
+    const kindsSelectAllBtn = root.querySelector('#kinds-select-all');
+    const kindsSelectNoneBtn = root.querySelector('#kinds-select-none');
+    const customKindInput = root.querySelector('#csv-custom-kind-input') as HTMLInputElement | null;
+    const addCustomKindBtn = root.querySelector('#btn-add-custom-kind');
+
+    const sinceDateInput = root.querySelector('#csv-since-date') as HTMLInputElement | null;
+    const untilDateInput = root.querySelector('#csv-until-date') as HTMLInputElement | null;
+    const maxPagesSelect = root.querySelector('#csv-max-pages') as HTMLSelectElement | null;
+    const selectionSummary = root.querySelector('#csv-selection-summary');
+
+    const startCollectBtn = root.querySelector('#btn-start-collect') as HTMLButtonElement | null;
+    const startCollectLabel = root.querySelector('#btn-start-collect-label');
+    const stopCollectBtn = root.querySelector('#btn-stop-collect') as HTMLButtonElement | null;
+
+    const progressSection = root.querySelector('#csv-progress-section');
+    const statUniqueCount = root.querySelector('#stat-unique-count');
+    const statRawCount = root.querySelector('#stat-raw-count');
+    const statRelayProgress = root.querySelector('#stat-relay-progress');
+    const statStatusText = root.querySelector('#stat-status-text');
+    const relayLiveList = root.querySelector('#csv-relay-live-list');
+    const exportReadyTitle = root.querySelector('#export-ready-title');
+    const exportDateRange = root.querySelector('#export-date-range');
+    const kindBreakdown = root.querySelector('#csv-kind-breakdown');
+
+    const downloadCsvBtn = root.querySelector('#btn-download-csv') as HTMLButtonElement | null;
+    const downloadCsvLabel = root.querySelector('#btn-download-csv-label');
+    const downloadJsonlBtn = root.querySelector('#btn-download-jsonl') as HTMLButtonElement | null;
+    const downloadJsonBtn = root.querySelector('#btn-download-json') as HTMLButtonElement | null;
+
+    const previewSearch = root.querySelector('#csv-preview-search') as HTMLInputElement | null;
+    const previewKindFilter = root.querySelector('#csv-preview-kind-filter') as HTMLSelectElement | null;
+    const previewCountLabel = root.querySelector('#preview-count-label');
+    const previewTbody = root.querySelector('#csv-preview-tbody');
+
+    function getKindName(k: number): string {
+      const found = kindsState.find((item) => item.kind === k);
+      return found ? found.name : `Kind ${k}`;
+    }
+
+    function updateSelectionSummary() {
+      const activeRelays = relaysState.filter((r) => r.selected);
+      const activeKinds = kindsState.filter((k) => k.selected);
+      if (selectionSummary) {
+        const keyInfo = currentNpub ? `${currentNpub.slice(0, 14)}...` : 'Anahtar girilmedi';
+        selectionSummary.textContent = `${keyInfo} • ${activeRelays.length} Röle seçili • ${activeKinds.length} Etkinlik Türü (Kind: ${activeKinds.map((k) => k.kind).join(', ') || 'Yok'})`;
+      }
+    }
+
+    function renderRelaysGrid() {
+      if (!relaysGrid) return;
+      relaysGrid.innerHTML = '';
+
+      relaysState.forEach((relay, idx) => {
+        const badgeStyles: Record<RelayOption['source'], string> = {
+          'nip65-write': 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+          'nip65-rw': 'bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800',
+          'nip65-read': 'bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+          'kind3': 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+          'indexer': 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700',
+          'custom': 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+        };
+
+        const label = document.createElement('label');
+        label.className = `flex items-center justify-between gap-2 p-3 rounded-2xl border cursor-pointer transition-all select-none ${
+          relay.selected
+            ? 'bg-purple-50/60 dark:bg-purple-950/40 border-purple-400 dark:border-purple-700'
+            : 'bg-[#faf9f5] dark:bg-slate-950 border-slate-200 dark:border-slate-800 opacity-75 hover:opacity-100'
+        }`;
+
+        const hostDisplay = relay.url.replace(/^wss:\/\//, '');
+
+        label.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" data-relay-idx="${idx}" ${relay.selected ? 'checked' : ''} class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 flex-shrink-0" />
+            <span class="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 truncate" title="${relay.url}">${hostDisplay}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border flex-shrink-0 ${badgeStyles[relay.source]}">
+            ${relay.label}
+          </span>
+        `;
+
+        const checkbox = label.querySelector('input');
+        checkbox?.addEventListener('change', (e) => {
+          const target = e.target as HTMLInputElement;
+          relaysState[idx].selected = target.checked;
+          renderRelaysGrid();
+          updateSelectionSummary();
+        });
+
+        relaysGrid.appendChild(label);
+      });
+
+      updateSelectionSummary();
+    }
+
+    function renderKindsGrid() {
+      if (!kindsGrid) return;
+      kindsGrid.innerHTML = '';
+
+      kindsState.forEach((kItem, idx) => {
+        const label = document.createElement('label');
+        label.className = `flex items-start justify-between gap-2 p-3 rounded-2xl border cursor-pointer transition-all select-none ${
+          kItem.selected
+            ? 'bg-purple-50/60 dark:bg-purple-950/40 border-purple-400 dark:border-purple-700'
+            : 'bg-[#faf9f5] dark:bg-slate-950 border-slate-200 dark:border-slate-800 opacity-80 hover:opacity-100'
+        }`;
+
+        label.innerHTML = `
+          <div class="flex items-start gap-2.5 min-w-0">
+            <input type="checkbox" data-kind-idx="${idx}" ${kItem.selected ? 'checked' : ''} class="mt-0.5 w-4 h-4 rounded text-purple-600 focus:ring-purple-500 flex-shrink-0" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">${kItem.name}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">${kItem.desc}</p>
+            </div>
+          </div>
+          <div class="flex flex-col items-end gap-1 flex-shrink-0">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+              kind:${kItem.kind}
+            </span>
+            <span class="text-[10px] font-mono text-slate-400">${kItem.nip}</span>
+          </div>
+        `;
+
+        const checkbox = label.querySelector('input');
+        checkbox?.addEventListener('change', (e) => {
+          const target = e.target as HTMLInputElement;
+          kindsState[idx].selected = target.checked;
+          renderKindsGrid();
+          updateSelectionSummary();
+        });
+
+        kindsGrid.appendChild(label);
+      });
+
+      updateSelectionSummary();
+    }
+
+    // Step 1: Validate & Load Relay List + Profile
+    async function loadUserRelayList() {
+      const raw = (npubInput?.value || '').trim();
+      const resolved = resolvePubkeyInput(raw);
+
+      if (!resolved) {
+        if (step1Status) {
+          step1Status.className = 'text-xs text-rose-600 dark:text-rose-400 font-semibold';
+          step1Status.textContent = '✕ Lütfen geçerli bir npub1..., nprofile1... veya 64 karakterli hex açık anahtar girin.';
+        }
+        keyBadge?.classList.add('hidden');
+        return;
+      }
+
+      currentHex = resolved.hex;
+      currentNpub = resolved.npub;
+
+      if (keyBadge) {
+        keyBadge.textContent = `✓ ${currentNpub.slice(0, 12)}...`;
+        keyBadge.classList.remove('hidden');
+      }
+
+      if (loadRelaysBtn) loadRelaysBtn.disabled = true;
+      if (loadRelaysLabel) loadRelaysLabel.textContent = 'Röleler Aranıyor...';
+      if (step1Status) {
+        step1Status.className = 'text-xs text-purple-600 dark:text-purple-400 font-medium';
+        step1Status.textContent = 'Dizinleyici rölelerden profil (kind:0) ve NIP-65 röle listesi (kind:10002) sorgulanıyor...';
+      }
+
+      const searchRelays = Array.from(new Set([...DISCOVERY_RELAYS, ...resolved.relays]));
+      let bestKind0: RawNostrEvent | null = null;
+      let bestKind10002: RawNostrEvent | null = null;
+      let bestKind3: RawNostrEvent | null = null;
+
+      await new Promise<void>((resolve) => {
+        const sockets: WebSocket[] = [];
+        let finished = 0;
+        const subId = 'disc_' + Math.random().toString(36).slice(2, 8);
+
+        const cleanup = () => {
+          sockets.forEach((ws) => {
+            try {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(['CLOSE', subId]));
+              }
+              ws.close();
+            } catch {
+              // Ignore
+            }
+          });
+          resolve();
+        };
+
+        const timer = setTimeout(cleanup, 4500);
+
+        const markDone = () => {
+          finished++;
+          if (finished >= searchRelays.length) {
+            clearTimeout(timer);
+            cleanup();
+          }
+        };
+
+        searchRelays.forEach((rUrl) => {
+          try {
+            const ws = new WebSocket(rUrl);
+            sockets.push(ws);
+
+            ws.onopen = () => {
+              try {
+                ws.send(JSON.stringify(['REQ', subId, { authors: [currentHex], kinds: [0, 10002, 3] }]));
+              } catch {
+                // Ignore
+              }
+            };
+
+            ws.onmessage = (ev) => {
+              try {
+                const msg = JSON.parse(ev.data);
+                if (!Array.isArray(msg)) return;
+                const [type, sId, event] = msg;
+                if (type === 'EVENT' && sId === subId && event && event.pubkey === currentHex) {
+                  if (event.kind === 0 && (!bestKind0 || event.created_at > bestKind0.created_at)) {
+                    bestKind0 = event;
+                  } else if (event.kind === 10002 && (!bestKind10002 || event.created_at > bestKind10002.created_at)) {
+                    bestKind10002 = event;
+                  } else if (event.kind === 3 && (!bestKind3 || event.created_at > bestKind3.created_at)) {
+                    bestKind3 = event;
+                  }
+                } else if (type === 'EOSE' && sId === subId) {
+                  ws.close();
+                }
+              } catch {
+                // Ignore
+              }
+            };
+
+            ws.onerror = () => markDone();
+            ws.onclose = () => markDone();
+          } catch {
+            markDone();
+          }
+        });
+      });
+
+      // Render Profile Box
+      if (profileBox) {
+        profileBox.classList.remove('hidden');
+        if (profileNpub) profileNpub.textContent = currentNpub;
+        if (profileHex) profileHex.textContent = `Hex: ${currentHex}`;
+
+        if (bestKind0) {
+          try {
+            const meta = JSON.parse((bestKind0 as RawNostrEvent).content);
+            const name = (meta.display_name || meta.displayName || meta.name || 'Nostr Kullanıcısı').trim();
+            if (profileName) profileName.textContent = name;
+            if (profileAvatar && meta.picture && String(meta.picture).startsWith('http')) {
+              profileAvatar.src = meta.picture;
+            }
+            if (profileNip05) {
+              if (meta.nip05) {
+                profileNip05.textContent = meta.nip05;
+                profileNip05.classList.remove('hidden');
+              } else {
+                profileNip05.classList.add('hidden');
+              }
+            }
+          } catch {
+            if (profileName) profileName.textContent = currentNpub.slice(0, 16) + '...';
+          }
+        } else {
+          if (profileName) profileName.textContent = currentNpub.slice(0, 16) + '...';
+          if (profileNip05) profileNip05.classList.add('hidden');
+        }
+      }
+
+      // Build Relay Options
+      const discoveredMap = new Map<string, RelayOption>();
+
+      // 1. Parse NIP-65 kind:10002
+      if (bestKind10002 && Array.isArray((bestKind10002 as RawNostrEvent).tags)) {
+        (bestKind10002 as RawNostrEvent).tags.forEach((tag) => {
+          if (!Array.isArray(tag) || tag[0] !== 'r' || !tag[1]) return;
+          const norm = normalizeRelayUrl(tag[1]);
+          if (!norm) return;
+          const marker = (tag[2] || '').toLowerCase();
+          if (marker === 'write') {
+            discoveredMap.set(norm, { url: norm, selected: true, source: 'nip65-write', label: 'NIP-65 Write' });
+          } else if (marker === 'read') {
+            discoveredMap.set(norm, { url: norm, selected: true, source: 'nip65-read', label: 'NIP-65 Read' });
+          } else {
+            discoveredMap.set(norm, { url: norm, selected: true, source: 'nip65-rw', label: 'NIP-65 R/W' });
+          }
+        });
+      }
+
+      // 2. Fallback to kind:3 content relay map if kind:10002 was empty
+      if (discoveredMap.size === 0 && bestKind3 && (bestKind3 as RawNostrEvent).content) {
+        try {
+          const parsedRelays = JSON.parse((bestKind3 as RawNostrEvent).content);
+          if (parsedRelays && typeof parsedRelays === 'object') {
+            Object.keys(parsedRelays).forEach((rKey) => {
+              const norm = normalizeRelayUrl(rKey);
+              if (norm && !discoveredMap.has(norm)) {
+                discoveredMap.set(norm, { url: norm, selected: true, source: 'kind3', label: 'Kind:3 Rölesi' });
+              }
+            });
+          }
+        } catch {
+          // Ignore non-JSON kind:3 content
+        }
+      }
+
+      // 3. Include nprofile relay hints
+      resolved.relays.forEach((rUrl) => {
+        if (!discoveredMap.has(rUrl)) {
+          discoveredMap.set(rUrl, { url: rUrl, selected: true, source: 'nip65-rw', label: 'nprofile Rölesi' });
+        }
+      });
+
+      const userRelaysCount = discoveredMap.size;
+
+      // 4. Add community & indexer relays so user always has fallback coverage
+      DEFAULT_RELAYS.forEach((def) => {
+        if (!discoveredMap.has(def.url)) {
+          discoveredMap.set(def.url, {
+            ...def,
+            selected: userRelaysCount === 0 || def.url === 'wss://relay.nostr.org.tr',
+          });
+        }
+      });
+
+      relaysState = Array.from(discoveredMap.values());
+      renderRelaysGrid();
+
+      if (loadRelaysBtn) loadRelaysBtn.disabled = false;
+      if (loadRelaysLabel) loadRelaysLabel.textContent = 'Röle Listemi Yenile';
+
+      if (userRelaysCount > 0) {
+        if (relaySourceBadge) {
+          relaySourceBadge.textContent = `✓ ${userRelaysCount} Kullanıcı Rölesi Yüklendi`;
+        }
+        if (step1Status) {
+          step1Status.className = 'text-xs text-emerald-700 dark:text-emerald-400 font-semibold';
+          step1Status.textContent = `✓ Kullanıcının ${userRelaysCount} adet NIP-65 / profil rölesi başarıyla yüklendi. Aşağıdan kind seçip veri toplamayı başlatabilirsiniz.`;
+        }
+      } else {
+        if (relaySourceBadge) {
+          relaySourceBadge.textContent = 'Varsayılan Röleler Aktif';
+        }
+        if (step1Status) {
+          step1Status.className = 'text-xs text-amber-700 dark:text-amber-400 font-medium';
+          step1Status.textContent = 'Bu npub için yayınlanmış NIP-65 (kind:10002) röle listesi bulunamadı; varsayılan topluluk ve küresel indeksleyici röleler seçildi.';
+        }
+      }
+    }
+
+    // Preview Table & Breakdown Renderer
+    function renderPreviewAndBreakdown() {
+      const allRecords = Array.from(collectedMap.values()).sort(
+        (a, b) => (b.event.created_at || 0) - (a.event.created_at || 0)
+      );
+
+      // Update Kind Breakdown Badges & Kind Filter Dropdown
+      const countsByKind = new Map<number, number>();
+      allRecords.forEach((rec) => {
+        countsByKind.set(rec.event.kind, (countsByKind.get(rec.event.kind) || 0) + 1);
+      });
+
+      if (kindBreakdown) {
+        kindBreakdown.innerHTML = '';
+        Array.from(countsByKind.entries())
+          .sort((a, b) => b[1] - a[1])
+          .forEach(([k, count]) => {
+            const span = document.createElement('span');
+            span.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-slate-800 dark:text-slate-200';
+            span.textContent = `kind:${k} (${getKindName(k)}): ${count}`;
+            kindBreakdown.appendChild(span);
+          });
+      }
+
+      if (previewKindFilter) {
+        const currentVal = previewKindFilter.value;
+        previewKindFilter.innerHTML = '<option value="all">Tüm Türler (Kind)</option>';
+        Array.from(countsByKind.entries()).forEach(([k, count]) => {
+          const opt = document.createElement('option');
+          opt.value = String(k);
+          opt.textContent = `kind:${k} - ${getKindName(k)} (${count})`;
+          previewKindFilter.appendChild(opt);
+        });
+        if (Array.from(countsByKind.keys()).map(String).includes(currentVal)) {
+          previewKindFilter.value = currentVal;
+        }
+      }
+
+      if (exportDateRange && allRecords.length > 0) {
+        const newest = new Date(allRecords[0].event.created_at * 1000).toISOString().slice(0, 10);
+        const oldest = new Date(allRecords[allRecords.length - 1].event.created_at * 1000).toISOString().slice(0, 10);
+        exportDateRange.textContent = `Tarih aralığı: ${oldest} → ${newest} • Toplam ${allRecords.length} tekil etkinlik dışa aktarılmaya hazır.`;
+      }
+
+      const hasRecords = allRecords.length > 0;
+      if (downloadCsvBtn) downloadCsvBtn.disabled = !hasRecords;
+      if (downloadJsonlBtn) downloadJsonlBtn.disabled = !hasRecords;
+      if (downloadJsonBtn) downloadJsonBtn.disabled = !hasRecords;
+      if (downloadCsvLabel) {
+        downloadCsvLabel.textContent = hasRecords
+          ? `CSV Olarak İndir (${allRecords.length} Kayıt)`
+          : 'CSV Olarak İndir (.csv)';
+      }
+
+      // Filter for Preview Table
+      const query = (previewSearch?.value || '').trim().toLowerCase();
+      const kindFilter = previewKindFilter?.value || 'all';
+
+      const filtered = allRecords.filter((rec) => {
+        if (kindFilter !== 'all' && String(rec.event.kind) !== kindFilter) return false;
+        if (!query) return true;
+        const content = (rec.event.content || '').toLowerCase();
+        const id = (rec.event.id || '').toLowerCase();
+        const tagsStr = JSON.stringify(rec.event.tags || []).toLowerCase();
+        return content.includes(query) || id.includes(query) || tagsStr.includes(query);
+      });
+
+      const slice = filtered.slice(0, 100);
+      if (previewCountLabel) {
+        previewCountLabel.textContent = `(${filtered.length} kayıttan ilk ${slice.length} gösteriliyor)`;
+      }
+
+      if (!previewTbody) return;
+      if (slice.length === 0) {
+        previewTbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-400 font-mono">
+              ${hasRecords ? 'Filtreye uygun etkinlik bulunamadı.' : 'Henüz etkinlik toplanmadı.'}
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      previewTbody.innerHTML = '';
+      slice.forEach((rec) => {
+        const ev = rec.event;
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors';
+
+        const dateStr = ev.created_at
+          ? new Date(ev.created_at * 1000).toISOString().replace('T', ' ').slice(0, 16)
+          : '—';
+
+        const titleTag = getTagValue(ev.tags, 'title');
+        const rawSnippet = (ev.content || '').replace(/\s+/g, ' ').trim();
+        const displaySnippet = titleTag
+          ? `[${titleTag}] ${rawSnippet.slice(0, 110)}`
+          : rawSnippet.slice(0, 120) || '(Boş içerik)';
+
+        const hashtags = getMultiTagValues(ev.tags, 't').slice(0, 3);
+        const dTag = getTagValue(ev.tags, 'd');
+
+        const tdDate = document.createElement('td');
+        tdDate.className = 'py-2.5 px-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap';
+        tdDate.textContent = dateStr;
+
+        const tdKind = document.createElement('td');
+        tdKind.className = 'py-2.5 px-3 whitespace-nowrap';
+        tdKind.innerHTML = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">kind:${ev.kind}</span>`;
+
+        const tdContent = document.createElement('td');
+        tdContent.className = 'py-2.5 px-3.5 text-slate-800 dark:text-slate-200 max-w-md truncate';
+        tdContent.title = rawSnippet;
+        tdContent.textContent = displaySnippet;
+
+        const tdTags = document.createElement('td');
+        tdTags.className = 'py-2.5 px-3 font-mono text-[10px] text-slate-500 whitespace-nowrap';
+        tdTags.textContent = dTag
+          ? `d:${dTag.slice(0, 16)}`
+          : hashtags.length
+          ? hashtags.map((h) => `#${h}`).join(' ')
+          : `${(ev.tags || []).length} etiket`;
+
+        const tdRelays = document.createElement('td');
+        tdRelays.className = 'py-2.5 px-3 font-mono text-[11px] text-emerald-600 dark:text-emerald-400 whitespace-nowrap';
+        tdRelays.title = Array.from(rec.relays).join(', ');
+        tdRelays.textContent = `${rec.relays.size} röle`;
+
+        const tdId = document.createElement('td');
+        tdId.className = 'py-2.5 px-3.5 font-mono text-[11px] text-slate-500 whitespace-nowrap';
+        tdId.textContent = `${ev.id.slice(0, 10)}...`;
+
+        tr.appendChild(tdDate);
+        tr.appendChild(tdKind);
+        tr.appendChild(tdContent);
+        tr.appendChild(tdTags);
+        tr.appendChild(tdRelays);
+        tr.appendChild(tdId);
+        previewTbody.appendChild(tr);
+      });
+    }
+
+    // Step 3: Collect Data from Relays with Automatic Pagination
+    async function collectAllNotes() {
+      if (isCollecting) return;
+
+      // Ensure pubkey is resolved
+      const rawInput = (npubInput?.value || '').trim();
+      const resolved = resolvePubkeyInput(rawInput);
+      if (!resolved) {
+        if (step1Status) {
+          step1Status.className = 'text-xs text-rose-600 dark:text-rose-400 font-semibold';
+          step1Status.textContent = '✕ Lütfen önce geçerli bir npub veya hex açık anahtar girin.';
+        }
+        npubInput?.focus();
+        return;
+      }
+
+      currentHex = resolved.hex;
+      currentNpub = resolved.npub;
+
+      const selectedRelays = relaysState.filter((r) => r.selected).map((r) => r.url);
+      const selectedKinds = kindsState.filter((k) => k.selected).map((k) => k.kind);
+
+      if (selectedRelays.length === 0) {
+        alert('Lütfen en az bir röle seçin.');
+        return;
+      }
+      if (selectedKinds.length === 0) {
+        alert('Lütfen dışa aktarılacak en az bir etkinlik türü (kind) seçin.');
+        return;
+      }
+
+      const maxPages = parseInt(maxPagesSelect?.value || '15', 10) || 15;
+      const sinceTimestamp = sinceDateInput?.value
+        ? Math.floor(new Date(sinceDateInput.value + 'T00:00:00Z').getTime() / 1000)
+        : undefined;
+      const initialUntilTimestamp = untilDateInput?.value
+        ? Math.floor(new Date(untilDateInput.value + 'T23:59:59Z').getTime() / 1000)
+        : undefined;
+
+      isCollecting = true;
+      stopRequested = false;
+      collectedMap.clear();
+      activeSockets = [];
+
+      progressSection?.classList.remove('hidden');
+      stopCollectBtn?.classList.remove('hidden');
+      if (startCollectBtn) startCollectBtn.disabled = true;
+      if (startCollectLabel) startCollectLabel.textContent = 'Veriler Toplanıyor...';
+      if (exportReadyTitle) exportReadyTitle.textContent = 'Rölelerden Veriler Toplanıyor...';
+
+      let totalRawEvents = 0;
+      let completedRelays = 0;
+      const startTime = Date.now();
+
+      // Per-relay live UI map
+      const relayStatusElements = new Map<string, { badge: HTMLElement; countEl: HTMLElement }>();
+      if (relayLiveList) {
+        relayLiveList.innerHTML = '';
+        selectedRelays.forEach((rUrl) => {
+          const item = document.createElement('div');
+          item.className = 'p-3 rounded-xl bg-[#faf9f5] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2';
+          const shortHost = rUrl.replace(/^wss:\/\//, '');
+          item.innerHTML = `
+            <div class="min-w-0">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 truncate block">${shortHost}</span>
+              <span class="relay-state-badge text-[10px] text-amber-600 dark:text-amber-400">Bağlanıyor...</span>
+            </div>
+            <span class="relay-count-badge px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold">0</span>
+          `;
+          relayLiveList.appendChild(item);
+          relayStatusElements.set(rUrl, {
+            badge: item.querySelector('.relay-state-badge') as HTMLElement,
+            countEl: item.querySelector('.relay-count-badge') as HTMLElement,
+          });
+        });
+      }
+
+      const updateLiveCounters = () => {
+        if (statUniqueCount) statUniqueCount.textContent = String(collectedMap.size);
+        if (statRawCount) statRawCount.textContent = String(totalRawEvents);
+        if (statRelayProgress) statRelayProgress.textContent = `${completedRelays} / ${selectedRelays.length}`;
+        const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
+        if (statStatusText) {
+          statStatusText.textContent = isCollecting
+            ? `Çekiliyor (${elapsedSec}sn)`
+            : stopRequested
+            ? `Durduruldu (${elapsedSec}sn)`
+            : `Tamamlandı (${elapsedSec}sn)`;
+        }
+      };
+
+      updateLiveCounters();
+      renderPreviewAndBreakdown();
+
+      const PAGE_LIMIT = 500;
+
+      // Query a single relay across multiple backward pages
+      const harvestRelay = (relayUrl: string) =>
+        new Promise<void>((resolve) => {
+          const ui = relayStatusElements.get(relayUrl);
+          let relayEventCount = 0;
+          let currentPage = 1;
+          let currentUntil = initialUntilTimestamp;
+          let pageEventsCount = 0;
+          let pageOldestCreatedAt = Infinity;
+          let currentSubId = '';
+          let settled = false;
+          let ws: WebSocket | null = null;
+          let pageTimer: ReturnType<typeof setTimeout> | null = null;
+
+          const finishRelay = (statusText: string, isError = false) => {
+            if (settled) return;
+            settled = true;
+            if (pageTimer) clearTimeout(pageTimer);
+            try {
+              if (ws && ws.readyState === WebSocket.OPEN && currentSubId) {
+                ws.send(JSON.stringify(['CLOSE', currentSubId]));
+              }
+              ws?.close();
+            } catch {
+              // Ignore
+            }
+            completedRelays++;
+            if (ui) {
+              ui.badge.textContent = statusText;
+              ui.badge.className = isError
+                ? 'relay-state-badge text-[10px] text-rose-600 dark:text-rose-400'
+                : 'relay-state-badge text-[10px] text-emerald-600 dark:text-emerald-400';
+            }
+            updateLiveCounters();
+            renderPreviewAndBreakdown();
+            resolve();
+          };
+
+          const sendNextPageReq = () => {
+            if (stopRequested || settled || !ws || ws.readyState !== WebSocket.OPEN) {
+              finishRelay('Tamamlandı');
+              return;
+            }
+
+            pageEventsCount = 0;
+            pageOldestCreatedAt = Infinity;
+            currentSubId = `csv_${ currentPage }_${ Math.random().toString(36).slice(2, 7) }`;
+
+            const filter: Record<string, unknown> = {
+              authors: [currentHex],
+              kinds: selectedKinds,
+              limit: PAGE_LIMIT,
+            };
+            if (sinceTimestamp !== undefined && !Number.isNaN(sinceTimestamp)) {
+              filter.since = sinceTimestamp;
+            }
+            if (currentUntil !== undefined && !Number.isNaN(currentUntil)) {
+              filter.until = currentUntil;
+            }
+
+            if (ui) {
+              ui.badge.textContent = `Sayfa ${currentPage} çekiliyor...`;
+            }
+
+            if (pageTimer) clearTimeout(pageTimer);
+            pageTimer = setTimeout(() => {
+              finishRelay(relayEventCount > 0 ? `Tamamlandı (${currentPage} syf)` : 'Zaman aşımı', relayEventCount === 0);
+            }, 9000);
+
+            try {
+              ws.send(JSON.stringify(['REQ', currentSubId, filter]));
+            } catch {
+              finishRelay('Bağlantı kesildi', relayEventCount === 0);
+            }
+          };
+
+          try {
+            ws = new WebSocket(relayUrl);
+            activeSockets.push(ws);
+
+            pageTimer = setTimeout(() => {
+              finishRelay('Zaman aşımı', true);
+            }, 7000);
+
+            ws.onopen = () => {
+              sendNextPageReq();
+            };
+
+            ws.onmessage = (ev) => {
+              if (settled || stopRequested) return;
+              try {
+                const data = JSON.parse(ev.data);
+                if (!Array.isArray(data)) return;
+                const [msgType, subId, nostrEvent] = data;
+
+                if (msgType === 'EVENT' && subId === currentSubId && nostrEvent && nostrEvent.id) {
+                  if (nostrEvent.pubkey !== currentHex) return;
+
+                  totalRawEvents++;
+                  relayEventCount++;
+                  pageEventsCount++;
+
+                  if (
+                    typeof nostrEvent.created_at === 'number' &&
+                    nostrEvent.created_at < pageOldestCreatedAt
+                  ) {
+                    pageOldestCreatedAt = nostrEvent.created_at;
+                  }
+
+                  const existing = collectedMap.get(nostrEvent.id);
+                  if (existing) {
+                    existing.relays.add(relayUrl);
+                  } else {
+                    collectedMap.set(nostrEvent.id, {
+                      event: nostrEvent as RawNostrEvent,
+                      relays: new Set([relayUrl]),
+                    });
+                  }
+
+                  if (ui) {
+                    ui.countEl.textContent = String(relayEventCount);
+                  }
+
+                  if (totalRawEvents % 25 === 0) {
+                    updateLiveCounters();
+                  }
+                } else if (msgType === 'EOSE' && subId === currentSubId) {
+                  try {
+                    ws?.send(JSON.stringify(['CLOSE', currentSubId]));
+                  } catch {
+                    // Ignore
+                  }
+
+                  updateLiveCounters();
+
+                  // Check if we should paginate further back
+                  const canPaginateMore =
+                    !stopRequested &&
+                    currentPage < maxPages &&
+                    pageEventsCount >= 50 &&
+                    Number.isFinite(pageOldestCreatedAt) &&
+                    (currentUntil === undefined || pageOldestCreatedAt < currentUntil) &&
+                    (sinceTimestamp === undefined || pageOldestCreatedAt > sinceTimestamp);
+
+                  if (canPaginateMore) {
+                    currentPage++;
+                    currentUntil = pageOldestCreatedAt - 1;
+                    renderPreviewAndBreakdown();
+                    sendNextPageReq();
+                  } else {
+                    finishRelay(`✓ Tamamlandı (${currentPage} syf)`);
+                  }
+                } else if (msgType === 'CLOSED' && subId === currentSubId) {
+                  finishRelay(`✓ Tamamlandı (${currentPage} syf)`);
+                }
+              } catch {
+                // Ignore malformed message
+              }
+            };
+
+            ws.onerror = () => {
+              finishRelay(relayEventCount > 0 ? `Kısmi (${relayEventCount})` : 'Bağlantı hatası', relayEventCount === 0);
+            };
+
+            ws.onclose = () => {
+              finishRelay(relayEventCount > 0 ? `✓ Tamamlandı` : 'Kapandı', false);
+            };
+          } catch {
+            finishRelay('Hata', true);
+          }
+        });
+
+      await Promise.all(selectedRelays.map((r) => harvestRelay(r)));
+
+      isCollecting = false;
+      stopCollectBtn?.classList.add('hidden');
+      if (startCollectBtn) startCollectBtn.disabled = false;
+      if (startCollectLabel) startCollectLabel.textContent = 'Verileri Tekrar Topla';
+      if (exportReadyTitle) {
+        exportReadyTitle.textContent = `✓ Toplam ${collectedMap.size} Tekil Etkinlik Hazır`;
+      }
+
+      updateLiveCounters();
+      renderPreviewAndBreakdown();
+    }
+
+    // CSV Download Handler
+    function downloadCsv() {
+      const records = Array.from(collectedMap.values()).sort(
+        (a, b) => (b.event.created_at || 0) - (a.event.created_at || 0)
+      );
+      if (records.length === 0) return;
+
+      const headers = [
+        'id',
+        'note_or_nevent',
+        'kind',
+        'kind_label',
+        'created_at',
+        'created_at_iso',
+        'pubkey',
+        'npub',
+        'content',
+        'title',
+        'summary',
+        'd_tag',
+        'reply_to_id',
+        'hashtags',
+        'mentioned_pubkeys',
+        'tags_json',
+        'seen_on_relays',
+        'sig',
+      ];
+
+      const rows: string[] = [headers.map(escapeCsvField).join(',')];
+
+      records.forEach(({ event, relays }) => {
+        let bech32Id = '';
+        try {
+          bech32Id =
+            event.kind === 1
+              ? nip19.noteEncode(event.id)
+              : nip19.neventEncode({ id: event.id, author: event.pubkey, kind: event.kind });
+        } catch {
+          bech32Id = event.id;
+        }
+
+        const isoDate = event.created_at ? new Date(event.created_at * 1000).toISOString() : '';
+        const title = getTagValue(event.tags, 'title');
+        const summary = getTagValue(event.tags, 'summary');
+        const dTag = getTagValue(event.tags, 'd');
+        const replyToId = getTagValue(event.tags, 'e');
+        const hashtags = getMultiTagValues(event.tags, 't').join(';');
+        const mentions = getMultiTagValues(event.tags, 'p').join(';');
+        const tagsJson = JSON.stringify(event.tags || []);
+        const relaysList = Array.from(relays).join(';');
+
+        const cols = [
+          event.id,
+          bech32Id,
+          event.kind,
+          getKindName(event.kind),
+          event.created_at,
+          isoDate,
+          event.pubkey,
+          currentNpub,
+          event.content || '',
+          title,
+          summary,
+          dTag,
+          replyToId,
+          hashtags,
+          mentions,
+          tagsJson,
+          relaysList,
+          event.sig || '',
+        ];
+
+        rows.push(cols.map(escapeCsvField).join(','));
+      });
+
+      // Prepend UTF-8 BOM (\uFEFF) for Excel / Numbers / LibreOffice Turkish character compatibility
+      const csvContent = '\uFEFF' + rows.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const shortNpub = currentNpub ? currentNpub.slice(0, 12) : 'nostr';
+      a.href = url;
+      a.download = `${shortNpub}-notes-${dateStamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadJson(asJsonl: boolean) {
+      const records = Array.from(collectedMap.values()).sort(
+        (a, b) => (b.event.created_at || 0) - (a.event.created_at || 0)
+      );
+      if (records.length === 0) return;
+
+      const events = records.map((r) => r.event);
+      const content = asJsonl
+        ? events.map((ev) => JSON.stringify(ev)).join('\n')
+        : JSON.stringify(events, null, 2);
+
+      const blob = new Blob([content], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const shortNpub = currentNpub ? currentNpub.slice(0, 12) : 'nostr';
+      a.href = url;
+      a.download = `${shortNpub}-events-${dateStamp}.${asJsonl ? 'jsonl' : 'json'}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Event Listeners
+    loadRelaysBtn?.addEventListener('click', loadUserRelayList);
+    npubInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        loadUserRelayList();
+      }
+    });
+
+    npubInput?.addEventListener('input', () => {
+      const resolved = resolvePubkeyInput(npubInput.value);
+      if (resolved) {
+        currentHex = resolved.hex;
+        currentNpub = resolved.npub;
+        if (keyBadge) {
+          keyBadge.textContent = `✓ ${currentNpub.slice(0, 12)}...`;
+          keyBadge.classList.remove('hidden');
+        }
+      } else {
+        keyBadge?.classList.add('hidden');
+      }
+      updateSelectionSummary();
+    });
+
+    clearNpubBtn?.addEventListener('click', () => {
+      if (npubInput) npubInput.value = '';
+      currentHex = '';
+      currentNpub = '';
+      keyBadge?.classList.add('hidden');
+      profileBox?.classList.add('hidden');
+      updateSelectionSummary();
+    });
+
+    sampleBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sample = btn.getAttribute('data-npub');
+        if (sample && npubInput) {
+          npubInput.value = sample;
+          loadUserRelayList();
+        }
+      });
+    });
+
+    nip07Btn?.addEventListener('click', async () => {
+      const nostrExt = (window as unknown as { nostr?: { getPublicKey: () => Promise<string> } }).nostr;
+      if (!nostrExt || typeof nostrExt.getPublicKey !== 'function') {
+        if (step1Status) {
+          step1Status.className = 'text-xs text-rose-600 dark:text-rose-400 font-semibold';
+          step1Status.textContent = '✕ Tarayıcınızda aktif bir NIP-07 eklentisi (Alby, nos2x vb.) algılanamadı.';
+        }
+        return;
+      }
+      try {
+        const hex = await nostrExt.getPublicKey();
+        if (hex && npubInput) {
+          npubInput.value = nip19.npubEncode(hex);
+          loadUserRelayList();
+        }
+      } catch {
+        if (step1Status) {
+          step1Status.className = 'text-xs text-rose-600 dark:text-rose-400 font-semibold';
+          step1Status.textContent = '✕ NIP-07 eklentisinden açık anahtar alma izni reddedildi.';
+        }
+      }
+    });
+
+    // Relay Controls
+    relaysSelectAllBtn?.addEventListener('click', () => {
+      relaysState.forEach((r) => (r.selected = true));
+      renderRelaysGrid();
+    });
+    relaysSelectWriteBtn?.addEventListener('click', () => {
+      const hasWrite = relaysState.some((r) => r.source === 'nip65-write' || r.source === 'nip65-rw');
+      relaysState.forEach((r) => {
+        r.selected = hasWrite ? r.source === 'nip65-write' || r.source === 'nip65-rw' : true;
+      });
+      renderRelaysGrid();
+    });
+    relaysSelectNoneBtn?.addEventListener('click', () => {
+      relaysState.forEach((r) => (r.selected = false));
+      renderRelaysGrid();
+    });
+
+    const addCustomRelay = () => {
+      const raw = (customRelayInput?.value || '').trim();
+      const norm = normalizeRelayUrl(raw);
+      if (!norm) return;
+      const existing = relaysState.find((r) => r.url === norm);
+      if (existing) {
+        existing.selected = true;
+      } else {
+        relaysState.push({ url: norm, selected: true, source: 'custom', label: 'Özel Röle' });
+      }
+      if (customRelayInput) customRelayInput.value = '';
+      renderRelaysGrid();
+    };
+    addCustomRelayBtn?.addEventListener('click', addCustomRelay);
+    customRelayInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addCustomRelay();
+      }
+    });
+
+    // Kind Controls
+    kindsPresetNotesBtn?.addEventListener('click', () => {
+      kindsState.forEach((k) => (k.selected = k.kind === 1));
+      renderKindsGrid();
+    });
+    kindsPresetWritingBtn?.addEventListener('click', () => {
+      kindsState.forEach((k) => (k.selected = k.kind === 1 || k.kind === 30023));
+      renderKindsGrid();
+    });
+    kindsSelectAllBtn?.addEventListener('click', () => {
+      kindsState.forEach((k) => (k.selected = true));
+      renderKindsGrid();
+    });
+    kindsSelectNoneBtn?.addEventListener('click', () => {
+      kindsState.forEach((k) => (k.selected = false));
+      renderKindsGrid();
+    });
+
+    const addCustomKinds = () => {
+      const raw = (customKindInput?.value || '').trim();
+      if (!raw) return;
+      const parts = raw.split(/[\s,;]+/);
+      parts.forEach((p) => {
+        const num = parseInt(p, 10);
+        if (!Number.isNaN(num) && num >= 0 && num <= 65535) {
+          const existing = kindsState.find((k) => k.kind === num);
+          if (existing) {
+            existing.selected = true;
+          } else {
+            kindsState.push({
+              kind: num,
+              name: `Özel Etkinlik (Kind ${num})`,
+              nip: 'Özel',
+              desc: `Kullanıcı tanımlı kind:${num} etkinliği`,
+              selected: true,
+            });
+          }
+        }
+      });
+      if (customKindInput) customKindInput.value = '';
+      renderKindsGrid();
+    };
+    addCustomKindBtn?.addEventListener('click', addCustomKinds);
+    customKindInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addCustomKinds();
+      }
+    });
+
+    // Collect & Stop Controls
+    startCollectBtn?.addEventListener('click', collectAllNotes);
+    stopCollectBtn?.addEventListener('click', () => {
+      stopRequested = true;
+      activeSockets.forEach((ws) => {
+        try {
+          ws.close();
+        } catch {
+          // Ignore
+        }
+      });
+    });
+
+    // Download & Preview Controls
+    downloadCsvBtn?.addEventListener('click', downloadCsv);
+    downloadJsonlBtn?.addEventListener('click', () => downloadJson(true));
+    downloadJsonBtn?.addEventListener('click', () => downloadJson(false));
+    previewSearch?.addEventListener('input', renderPreviewAndBreakdown);
+    previewKindFilter?.addEventListener('change', renderPreviewAndBreakdown);
+
+    // Initial render
+    renderRelaysGrid();
+    renderKindsGrid();
+  };
+
+  initCsvExporter();
+  document.addEventListener('astro:after-swap', initCsvExporter);
+</script>
